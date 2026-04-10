@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ns2:workflow xmlns:ns2="http://vmware.com/vco/workflow" root-name="item3" object-name="workflow:name=generic" id="9292da52-0813-48cb-b5c6-b1f29c474b61" editor-version="2.0" version="0.0.0" api-version="6.0.0" restartMode="1" resumeFromFailedMode="0">
+    <display-name>Change IP of VM</display-name>
+    <position y="50.0" x="100.0"/>
+    <input>
+        <param name="ipAddress" type="string"/>
+        <param name="gateway" type="string"/>
+        <param name="dnsServer" type="string"/>
+        <param name="domain" type="string"/>
+        <param name="vm" type="VC:VirtualMachine"/>
+    </input>
+    <output/>
+    <attrib name="task" type="VC:Task">
+        <value encoded="n"/>
+    </attrib>
+    <attrib name="timeout" type="number">
+        <value encoded="n">299.0</value>
+    </attrib>
+    <attrib name="delay" type="number">
+        <value encoded="n">0.0</value>
+    </attrib>
+    <workflow-item name="item0" type="end" end-mode="0" comparator="0">
+        <in-binding/>
+        <out-binding/>
+        <position y="50.0" x="760.0"/>
+    </workflow-item>
+    <workflow-item name="item1" out-name="item5" type="task" comparator="0">
+        <display-name>Customize</display-name>
+        <script encoded="false">
+
+// 1. Get the Customization Spec Manager from the VM's vCenter
+var specName = "Linux";
+var specManager = vm.sdkConnection.customizationSpecManager;
+
+// 2. Load the specific customization spec
+var customSpecItem = specManager.getCustomizationSpec(specName);
+var spec = customSpecItem.spec;
+
+// 3. Apply the spec to the VM (VM must be powered off)
+if (vm.runtime.powerState.value !== "poweredOff") {
+    throw "VM must be powered off to apply a customization specification.";
+}
+System.log(spec.identity.hostName)
+
+var nicSettings = new VcCustomizationAdapterMapping();
+var nic = new VcCustomizationIPSettings()
+nic.dnsDomain = domain;
+nic.dnsServerList = [ dnsServer ];
+var fixedIp = new VcCustomizationFixedIp();
+fixedIp.ipAddress = ipAddress;
+nic.ip = fixedIp
+nic.gateway = [ gateway ];
+nic.subnetMask = "255.255.255.0";
+nicSettings.adapter = nic;
+spec.nicSettingMap = [ nicSettings ];
+
+
+task = vm.customizeVM_Task(spec);
+System.log("Customization task started for: " + vm.name);
+
+
+/*
+identity = (vim.vm.customization.LinuxPrep) {
+      dynamicType = null,
+      dynamicProperty = null,
+      hostName = (vim.vm.customization.VirtualMachineNameGenerator) {
+         dynamicType = null,
+         dynamicProperty = null
+      },
+      domain = vcf-lab.local,
+      timeZone = America/New_York,
+      hwClockUTC = true,
+      scriptText = ,
+      compatibleCustomizationMethod = null
+   },
+*/
+
+/*
+
+var customization = new VcCustomizationSpec();
+var identity = new VcCustomizationLinuxPrep();
+identity.domain = "vcf-lab.local";
+identity.timeZone = new VcHostDateTimeSystemTimeZone("America/New_York");
+identity.hwClockUTC = true;
+identity.hostName = new VcCustomizationVirtualMachineName();
+customization.identity = identity;
+var globalIdSettings = new VcCustomizationGlobalIPSettings()
+globalIdSettings.dnsServerList = [ dnsServer ];
+globalIdSettings.dnsSuffixList = [ domain ];
+customization.globalIPSettings = globalIdSettings;
+var nicSettings = new VcCustomizationAdapterMapping();
+var nic = new VcCustomizationIPSettings()
+nic.dnsDomain = domain;
+nic.dnsServerList = [ dnsServer ];
+var fixedIp = new VcCustomizationFixedIp();
+fixedIp.ipAddress = ipAddress;
+nic.ip = fixedIp
+nic.gateway = [ gateway ];
+nic.subnetMask = "255.255.255.0";
+nicSettings.adapter = nic;
+customization.nicSettingMap = [ nicSettings ];
+task = vm.customizeVM_Task(customization);
+*/</script>
+        <in-binding>
+            <bind name="dnsServer" type="string" export-name="dnsServer"/>
+            <bind name="domain" type="string" export-name="domain"/>
+            <bind name="gateway" type="string" export-name="gateway"/>
+            <bind name="ipAddress" type="string" export-name="ipAddress"/>
+            <bind name="vm" type="VC:VirtualMachine" export-name="vm"/>
+        </in-binding>
+        <out-binding>
+            <bind name="task" type="VC:Task" export-name="task"/>
+        </out-binding>
+        <description>Simple task with custom script capability.</description>
+        <position y="60.0" x="400.0"/>
+    </workflow-item>
+    <workflow-item name="item3" out-name="item4" alt-out-name="item1" type="custom-condition" comparator="0">
+        <display-name>Decision</display-name>
+        <script encoded="false">return vm.state == "poweredOn"</script>
+        <in-binding>
+            <bind name="vm" type="VC:VirtualMachine" export-name="vm"/>
+        </in-binding>
+        <out-binding/>
+        <description>Custom decision based on a custom script.</description>
+        <position y="50.0" x="160.0"/>
+    </workflow-item>
+    <workflow-item name="item4" out-name="item1" type="link" linked-workflow-id="BD80808080808080808080808080808075C280800122528313869552e41805bb1" comparator="0">
+        <display-name>Shut down guest OS and wait</display-name>
+        <script encoded="false"></script>
+        <in-binding>
+            <bind name="vm" type="VC:VirtualMachine" export-name="vm">
+                <description>Virtual machine to shut down</description>
+            </bind>
+        </in-binding>
+        <out-binding/>
+        <description> </description>
+        <position y="20.0" x="280.0"/>
+    </workflow-item>
+    <workflow-item name="item5" out-name="item6" type="link" linked-workflow-id="5a8b958e-167e-4656-a6d9-eb49d496c923" comparator="0">
+        <display-name>Wait for Task Complete</display-name>
+        <script encoded="false"></script>
+        <in-binding>
+            <bind name="task" type="VC:Task" export-name="task">
+                <description>Task to monitor for completion</description>
+            </bind>
+            <bind name="timeout" type="number" export-name="timeout">
+                <description>How long before we give up waiting (minutes)</description>
+            </bind>
+            <bind name="delay" type="number" export-name="delay">
+                <description>Time to wait between checking (seconds)</description>
+            </bind>
+        </in-binding>
+        <out-binding>
+            <bind name="returnObject" type="Any" export-name="">
+                <description>Task Result (if any)</description>
+            </bind>
+        </out-binding>
+        <description> </description>
+        <position y="60.0" x="520.0"/>
+    </workflow-item>
+    <workflow-item name="item6" out-name="item0" type="link" linked-workflow-id="BD808080808080808080808080808080CCC280800122528313869552e41805bb1" comparator="0">
+        <display-name>Start virtual machine and wait</display-name>
+        <script encoded="false"></script>
+        <in-binding>
+            <bind name="vm" type="VC:VirtualMachine" export-name="vm">
+                <description>Virtual machine to start</description>
+            </bind>
+            <bind name="host" type="VC:HostSystem" export-name="">
+                <description>[Optional] The host on which to power on the virtual machine. The host must be part of the same compute resource with which the virtual machine is currently associated. Uses the currently associated host if you do not specify a new host or if you specify an incompatible host.</description>
+            </bind>
+        </in-binding>
+        <out-binding/>
+        <description> </description>
+        <position y="60.0" x="640.0"/>
+    </workflow-item>
+</ns2:workflow>
